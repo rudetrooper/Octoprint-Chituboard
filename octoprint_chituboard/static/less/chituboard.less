@@ -1,1 +1,8 @@
-// TODO: Put your plugin's LESS here, have it generated to ../css.
+/* Resin printers have no X/Y axes, extruder, feed rate or flow rate: hide those panels of
+   OctoPrint's own Control tab. The tab itself (Z jog, motors, custom controls, webcam, keyboard
+   control) stays OctoPrint's current one. */
+#control #control-jog-xy,
+#control #control-jog-extrusion,
+#control #control-jog-feedrate {
+  display: none !important;
+}

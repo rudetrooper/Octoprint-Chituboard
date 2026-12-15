@@ -103,7 +103,10 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 
 	def get_template_configs(self):
 		# Todo: create modelviewer similar to octoprint Gcode viewer.
-		return [dict(type="tab", name="SLA-control", replaces="control" , div="control" ,template="chituboard_tab.jinja2", custom_bindings=False)]
+		# No replacement Control tab: a copy of OctoPrint's breaks with each OctoPrint release (1.11
+		# moved the webcam into the Classic Webcam plugin, and the copy's webcam bindings stopped
+		# the whole tab from binding). static/css/chituboard.css hides what resin printers lack.
+		return []
 				# ~ dict(type="settings", template="chituboard_settings.jinja2", custom_bindings=False)]
 				# ~ dict(type="tab", name="Modelview", template="Modeleditor.jinja2" , custom_bindings=False)
 				
@@ -112,7 +115,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 	##############################################
 	
 	def get_assets(self):
-		return dict(js=["js/chituboard.js"])
+		return dict(js=["js/chituboard.js"], css=["css/chituboard.css"], less=["less/chituboard.less"])
 		
 	##############################################
 	#			   Wizard                        #
