@@ -1,7 +1,6 @@
 # coding=utf-8
 #from socket import *
 import socket
-import netifaces as ni
 from uuid import getnode as get_mac
 from octoprint.filemanager.destinations import FileDestinations
 import octoprint.filemanager

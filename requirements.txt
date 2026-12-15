@@ -7,4 +7,5 @@
 ###
 pypng
 typedstruct
-numpy==1.21.4
+numpy==1.21.4; python_version < "3.11"
+numpy>=1.21.4; python_version >= "3.11"
