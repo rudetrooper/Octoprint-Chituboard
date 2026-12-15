@@ -50,6 +50,8 @@ class sla_AnalysisQueue(AbstractAnalysisQueue):
 				sys.executable,
 				"-m",
 				"octoprint",
+				"--basedir",
+				settings().getBaseFolder("base"),
 				"plugins",
 				"chituboard:sla_analysis",
 			]
@@ -60,14 +62,13 @@ class sla_AnalysisQueue(AbstractAnalysisQueue):
 			p = sarge.run(
 				command, close_fds=CLOSE_FDS, async_=True, stdout=sarge.Capture()
 			)
-			self._logger.debug("check sarge process: ", p.commands[0])
 			while len(p.commands) == 0:
 				# somewhat ugly... we can't use wait_events because
 				# the events might not be all set if an exception
 				# by sarge is triggered within the async process
 				# thread
 				time.sleep(0.01)
-			self._logger.debug("check sarge process: ", p.commands[0])
+			self._logger.debug("check sarge process: {}".format(p.commands[0]))
 
 			# by now we should have a command, let's wait for its
 			# process to have been prepared
