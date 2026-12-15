@@ -147,6 +147,11 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 	##############################################
 	#			   SimpleAPI commands            #
 	##############################################
+	def is_api_protected(self):
+		# Require a logged-in user (or API key) for the layer status, explicitly rather than
+		# relying on OctoPrint's default (False since 1.11.2, to become True).
+		return True
+
 	def on_api_get(self, request):
 		# get current layer number and total layer count
 		# and convert to string
