@@ -3,7 +3,6 @@
 import os, sys, glob
 import re
 
-from past.builtins import basestring, long
 from octoprint.events import Events, eventManager
 from octoprint.filemanager import FileDestinations, NoSuchStorage, valid_file_type, full_extension_tree
 from octoprint.printer.standard import Printer
@@ -30,7 +29,7 @@ import quopri
 import logging
 from .file_formats.utils import get_file_format	
 
-# ~ from octoprint.settings import settings
+from octoprint.settings import settings
 
 #################################################################################################
 #                                   Sla printer class                                           #
@@ -109,8 +108,9 @@ class Sla_printer(Printer):
 		if sd:
 			path_on_disk = "/" + path
 			path_in_storage = path
-			file_format = get_file_format("/home/pi/.octoprint/uploads/resin"+path_on_disk)
-			sliced_model_file = file_format.read(Path("/home/pi/.octoprint/uploads/resin"+path_on_disk))
+			resin_folder = os.path.join(settings().getBaseFolder("uploads"), "resin")
+			file_format = get_file_format(resin_folder + path_on_disk)
+			sliced_model_file = file_format.read(Path(resin_folder + path_on_disk))
 			printTime = sliced_model_file.print_time_secs
 			self._logger.debug("print time: ", printTime)
 			
@@ -172,14 +172,14 @@ class Sla_printer(Printer):
 		"""G0 Z{z_dist_mm:.1f} F600 I0
 		Finish copying jog method from octoprint.printer.standard.printer
 		"""
-		if isinstance(axes, basestring):
+		if isinstance(axes, str):
 			# legacy parameter format, there should be an amount as first anonymous positional arguments too
 			axis = axes
 
 			if not len(args) >= 1:
 				raise ValueError("amount not set")
 			amount = args[0]
-			if not isinstance(amount, (int, long, float)):
+			if not isinstance(amount, (int, float)):
 				raise ValueError(
 					"amount must be a valid number: {amount}".format(amount=amount)
 				)
@@ -211,7 +211,7 @@ class Sla_printer(Printer):
 		chitusystems resin printers only have one moveable Z axis. G28 Z0
 		"""
 		if not isinstance(axes, (list, tuple)):
-			if isinstance(axes, basestring):
+			if isinstance(axes, str):
 				axes = [axes]
 			else:
 				raise ValueError(
