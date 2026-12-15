@@ -256,6 +256,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 			tempSensorPrinter = None,#1wire/ntc
 			tempSensorBed = None,#1wire/ntc
 			helloCommand = "M4002",
+			terminalFilterAdded = False,  # the M4000 terminal filter was offered once
 			pauseCommand = "M25")
 			
 	def get_settings_version(self):
@@ -270,7 +271,24 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 		
 		# ~ self._settings.global_set(["serial", "exclusive"], True)
 		# ~ self._settings.global_set(["serial", "unknownCommandsNeedAck"], True)
+		self._add_terminal_filter()
 		self._logger.info("Octoprint-Chituboard: load settings finished")
+
+	TERMINAL_FILTER = dict(
+		name="Suppress ChiTu status messages (M4000)",
+		regex=r"(Send: (N\d+\s+)?M4000)|(Recv:\s+ok B:\d+/\d+)",
+	)
+
+	def _add_terminal_filter(self):
+		"""The plugin polls with M4000 instead of M105, which OctoPrint's temperature filter doesn't
+		match. Offer a filter for it in the Terminal tab (added once; users can remove it)."""
+		if self._settings.get_boolean(["terminalFilterAdded"]):
+			return
+		filters = self._settings.global_get(["terminalFilters"]) or []
+		if not any(f.get("name") == self.TERMINAL_FILTER["name"] for f in filters):
+			self._settings.global_set(["terminalFilters"], filters + [dict(self.TERMINAL_FILTER)])
+		self._settings.set_boolean(["terminalFilterAdded"], True)
+		self._settings.save()
 		
 
 	def on_after_startup(self):
@@ -399,9 +417,10 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 					Zpos = matchZ.group("value")
 					self._logger.info("printer paused from parse M4000")
 					rewritten = "ok X:{} Y:{} Z:{} E:0.000000".format(Xpos, Ypos, Zpos)
+					# A state change: worth a terminal line (the routine poll rewrite above isn't).
+					self._log_to_terminal(rewritten)
 					
 		if rewritten:
-			self._log_to_terminal(rewritten)
 			return rewritten
 
 		return line
@@ -556,13 +575,14 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 				self._logger.info(
 					"Further replacements of this kind will be logged at DEBUG level."
 				)
+			self._log_to_terminal("{} -> {}".format(orig, repl))
 		else:
+			# Repeats (e.g. the M27 answer on every SD status poll) stay out of the terminal.
 			self._logger.debug("Replacing {} with {}".format(orig, repl))
-		self._log_to_terminal("{} -> {}".format(orig, repl))
 		
 	def _log_to_terminal(self, *lines, **kwargs):
 		# Used Code from Foosel Octoprint-FixCBDFirmware plugin
-		prefix = kwargs.pop(b"prefix", "Repl:")
+		prefix = kwargs.pop("prefix", "Repl:")
 		if self._printer:
 			self._printer.log_lines(
 				*list(map(lambda x: "{} {}".format(prefix, x), lines))
