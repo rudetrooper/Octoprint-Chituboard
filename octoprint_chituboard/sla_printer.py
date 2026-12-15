@@ -53,10 +53,10 @@ infos:
 	- uploads the file and automatically triggers an upload to the sd card
 	- Deactivate autoprint
 
-	octoprint\printer\standard.py:
+	octoprint/printer/standard.py:
 		plugin_manager().get_hooks("octoprint.printer.sdcardupload")
 
-	octoprint\server\api\files.py: (line 226)
+	octoprint/server/api/files.py: (line 226)
 		@api.route("/files/<string:target>", methods=["POST"]) #handles sd upload, select and starts stream and print
 
 Scenario 1 : pi as flashdrive:
@@ -543,7 +543,7 @@ class Sla_printer(Printer):
 
 REGEX_XYZ0 = re.compile(r"(?P<axis>[XYZ])(?=[XYZ]|\s|$)")
 REGEX_XYZE0 = re.compile(r"(?P<axis>[XYZE])(?=[XYZE]|\s|$)")
-parse_m4000 = re.compile('B:(\d+)\/(\d+)')
+parse_m4000 = re.compile(r'B:(\d+)\/(\d+)')
 regex_sdPrintingByte = re.compile(r"(?P<current>[0-9]+)/(?P<total>[0-9]+)")
 """Regex matching SD printing status reports.
 

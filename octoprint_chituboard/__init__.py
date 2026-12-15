@@ -32,7 +32,7 @@ regex_positive_float_pattern = r"[+]?[0-9]*\.?[0-9]+"
 regex_int_pattern = r"\d+"
 REGEX_XYZ0 = re.compile(r"(?P<axis>[XYZ])(?=[XYZ]|\s|$)")
 REGEX_XYZE0 = re.compile(r"(?P<axis>[XYZE])(?=[XYZE]|\s|$)")
-parse_m4000 = re.compile('B:(\d+)\/(\d+)')
+parse_m4000 = re.compile(r'B:(\d+)\/(\d+)')
 regex_sdPrintingByte = re.compile(r"(?P<current>[0-9]+)/(?P<total>[0-9]+)")
 
 class Chituboard(   octoprint.plugin.SettingsPlugin,
@@ -316,7 +316,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 	REGEX_XYZ0 = re.compile(r"(?P<axis>[XYZ])(?=[XYZ]|\s|$)")
 	REGEX_XYZE0 = re.compile(r"(?P<axis>[XYZE])(?=[XYZE]|\s|$)")
 	fix_M114 = re.compile(r"C: ")
-	parse_m4000 = re.compile('B:(\d+)\/(\d+)')
+	parse_m4000 = re.compile(r'B:(\d+)\/(\d+)')
 	regex_sdPrintingByte = re.compile(r"(?P<current>[0-9]+)/(?P<total>[0-9]+)")
 	"""Regex matching SD printing status reports.
 		Groups will be as follows:
