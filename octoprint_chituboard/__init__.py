@@ -48,6 +48,10 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 
 	firmware_version = "V4.13" # firmware version on my printer
 	finished_print = None
+	# Pause tracking from the M4000 D: field (see _rewrite_m4000_response)
+	_last_d = None  # (current byte, paused flag) of the latest M4000 reply
+	_pause_watch = None  # while pausing: {"running_at": byte or None, "resends": n}
+	PAUSE_RESENDS_MAX = 3
 	
 	def __init__(self, **kwargs):
 		super(Chituboard, self).__init__(**kwargs)
@@ -377,6 +381,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 
 	def get_gcode_receive_modifier(self, comm_instance, line, *args, **kwargs):
 		line = self._rewrite_wait_to_busy(line)
+		line = self._rewrite_sd_status_while_paused(line)
 		line = self._rewrite_identifier(line)
 		line, end_msg = self._rewrite_print_finished(line)
 		line = self._rewrite_start(line)
@@ -392,6 +397,15 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 				self._logger.exception("Error while changing state")
 		return line
 	
+	def _rewrite_sd_status_while_paused(self, line):
+		"""While OctoPrint has the print pausing or paused, keep M27's "SD printing byte" reports
+		away from OctoPrint: when the position moves on (the printer lifting, resuming or stopping)
+		OctoPrint takes it for a print started on the printer and logs a new print job. The pause
+		flag in the M4000 reply decides about resumed and stopped instead."""
+		if "SD printing byte" in line and (self._printer.is_pausing() or self._printer.is_paused()):
+			return "echo:paused, printer position " + line.split("byte", 1)[1].strip()
+		return line
+
 	def _rewrite_m4000_response(self,line):
 		"""
 		convert M4000 response to M105 report temp response
@@ -413,26 +427,9 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 				self._logger.info("Error parsing M400 response: %s %s", type(inst), inst)
 			else:
 				rewritten = line.replace(matchB.group(0), " T:0 /0 B:{} /{}\r\n".format(actual,target))
-		if matchD and self._printer.is_pausing():
-			try:
-				current = int(matchD.group('current'))
-				total = int(matchD.group('total'))
-				paused = int(matchD.group("pause"))
-			except Exception as inst:
-				self._logger.info("Error parsing M400 response: %s %s", type(inst), inst)
-			else:
-				if paused == 1 and current > 0:
-				# printer is now paused
-					self._printer._comm._record_pause_data = True
-					self._printer._comm._changeState(self._printer._comm.STATE_PAUSED)
-					Xpos = matchX.group("value")
-					Ypos = matchY.group("value")
-					Zpos = matchZ.group("value")
-					self._logger.info("printer paused from parse M4000")
-					rewritten = "ok X:{} Y:{} Z:{} E:0.000000".format(Xpos, Ypos, Zpos)
-					# A state change: worth a terminal line (the routine poll rewrite above isn't).
-					self._log_to_terminal(rewritten)
-					
+		if matchD:
+			rewritten = self._follow_pause_flag(matchD, matchX, matchY, matchZ) or rewritten
+
 		if rewritten:
 			return rewritten
 
@@ -447,7 +444,86 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 			# ~ return rewritten
 		# ~ else:
 			# ~ return line
-	
+
+	def _follow_pause_flag(self, matchD, matchX, matchY, matchZ):
+		"""Follow the printer's pause state from the M4000 D:<byte>/<total>/<paused> field.
+
+		Seen on an Elegoo Mars 2 Pro: the flag is 0 while printing and while the plate moves down
+		at the start of a print; 1 while paused, and still 1 during the move down after a resume
+		until the next layer starts. The firmware pauses at the end of a layer. An M25 sent during
+		that move down after a resume may be dropped.
+
+		Only acted on while OctoPrint has the print pausing or paused, since a flag of 1 can also
+		be that move down (a pause on the touchscreen during printing isn't detected).
+		Returns a replacement line for the reply, or None."""
+		try:
+			current = int(matchD.group("current"))
+			total = int(matchD.group("total"))
+			paused = int(matchD.group("pause"))
+		except Exception as inst:
+			self._logger.info("Error parsing M4000 response: %s %s", type(inst), inst)
+			return None
+
+		previous, self._last_d = self._last_d, (current, paused)
+		if not self._printer.is_pausing():
+			self._pause_watch = None
+		if not (self._printer.is_pausing() or self._printer.is_paused()):
+			return None
+
+		if total == 0:
+			# no print job on the printer any more (stopped on its touchscreen or with M33): end
+			# ours as well, or OctoPrint stays paused
+			self._logger.info("printer has no print job any more (D:%s/%s/%s), print cancelled", current, total, paused)
+			self._printer.on_comm_print_job_cancelled(suppress_script=True)
+			self._printer._comm._changeState(self._printer._comm.STATE_OPERATIONAL)
+			self._printer.unselect_file()
+			self._printer._comm._currentFile = None
+			self._log_to_terminal("printer has no print job any more, print cancelled")
+			return None
+
+		if self._printer.is_paused():
+			if paused == 0:
+				# resumed on the printer's touchscreen
+				self._printer._comm._changeState(self._printer._comm.STATE_PRINTING)
+				self._printer.on_comm_print_job_resumed(suppress_script=True)
+				self._logger.info("printer resumed (M4000 pause flag 0)")
+				self._log_to_terminal("printer resumed")
+			return None
+
+		# Pausing. A flag of 1 only confirms the pause once the printer has been seen running
+		# (flag 0) since the pause was requested: right after a resume it is still 1 from the
+		# previous pause.
+		watch = self._pause_watch
+		if watch is None:
+			running_before = previous is not None and previous[1] == 0
+			watch = self._pause_watch = {"running_at": previous[0] if running_before else None, "resends": 0}
+
+		if paused == 0:
+			if watch["running_at"] is None:
+				watch["running_at"] = current
+			elif current > watch["running_at"]:
+				# finished a layer without pausing: the firmware dropped the M25
+				watch["running_at"] = current
+				if watch["resends"] < self.PAUSE_RESENDS_MAX:
+					watch["resends"] += 1
+					self._logger.info("printer went on printing (byte %s), sending the pause again (%s)", current, watch["resends"])
+					self._log_to_terminal("printer didn't pause, sending M25 again")
+					self._printer.commands("M25 I0", force=True,
+						tags={"source:plugin", "Plugin:Chituboard", "trigger:chituboard.pause_resend"})
+			return None
+
+		if watch["running_at"] is None:
+			return None  # flag 1 left over from the move down after a resume
+
+		# printer is now paused (also before the first layer, at byte 0)
+		self._printer._comm._record_pause_data = True
+		self._printer._comm._changeState(self._printer._comm.STATE_PAUSED)
+		self._logger.info("printer paused from parse M4000")
+		rewritten = "ok X:{} Y:{} Z:{} E:0.000000".format(
+			matchX.group("value"), matchY.group("value"), matchZ.group("value"))
+		# A state change: worth a terminal line (the routine poll rewrite isn't).
+		self._log_to_terminal(rewritten)
+		return rewritten
 	def _rewrite_m114_response(self,line):
 		"""
 		firmware returns incorrectly formatted M114 response
