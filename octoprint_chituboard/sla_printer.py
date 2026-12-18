@@ -2,8 +2,8 @@
 
 import os, sys, glob
 import re
+import bisect
 
-from past.builtins import basestring, long
 from octoprint.events import Events, eventManager
 from octoprint.filemanager import FileDestinations, NoSuchStorage, valid_file_type, full_extension_tree
 from octoprint.printer.standard import Printer
@@ -30,7 +30,7 @@ import quopri
 import logging
 from .file_formats.utils import get_file_format	
 
-# ~ from octoprint.settings import settings
+from octoprint.settings import settings
 
 #################################################################################################
 #                                   Sla printer class                                           #
@@ -54,10 +54,10 @@ infos:
 	- uploads the file and automatically triggers an upload to the sd card
 	- Deactivate autoprint
 
-	octoprint\printer\standard.py:
+	octoprint/printer/standard.py:
 		plugin_manager().get_hooks("octoprint.printer.sdcardupload")
 
-	octoprint\server\api\files.py: (line 226)
+	octoprint/server/api/files.py: (line 226)
 		@api.route("/files/<string:target>", methods=["POST"]) #handles sd upload, select and starts stream and print
 
 Scenario 1 : pi as flashdrive:
@@ -109,10 +109,11 @@ class Sla_printer(Printer):
 		if sd:
 			path_on_disk = "/" + path
 			path_in_storage = path
-			file_format = get_file_format("/home/pi/.octoprint/uploads/resin"+path_on_disk)
-			sliced_model_file = file_format.read(Path("/home/pi/.octoprint/uploads/resin"+path_on_disk))
+			resin_folder = os.path.join(settings().getBaseFolder("uploads"), "resin")
+			file_format = get_file_format(resin_folder + path_on_disk)
+			sliced_model_file = file_format.read(Path(resin_folder + path_on_disk))
 			printTime = sliced_model_file.print_time_secs
-			self._logger.debug("print time: ", printTime)
+			self._logger.debug("print time: %s", printTime)
 			
 		else:
 			path_on_disk = self._fileManager.path_on_disk(origin, path)
@@ -126,7 +127,7 @@ class Sla_printer(Printer):
 				sliced_model_file = file_format.read_dict(Path(path_on_disk),fileData["analysis"])
 				self._logger.info("Metadata %s" % str(fileData))
 			except Exception as inst:
-				self._logger.debug("yaml load output failed, analysis type:", inst)
+				self._logger.debug("yaml load output failed, analysis type: %s", inst)
 				sliced_model_file = file_format.read(Path(path_on_disk))	
 			# ~ file_format = get_file_format(path_on_disk)
 			# generate sliced_model_file by retrieving file metadata
@@ -136,14 +137,14 @@ class Sla_printer(Printer):
 			# ~ sliced_model_file = file_format.read(Path(path_on_disk))
 			printTime = sliced_model_file.print_time_secs
 			# ~ self._sliced_model_file = sliced_model_file
-			self._logger.info("print time: ", printTime)
+			self._logger.info("print time: %s", printTime)
 			self._logger.info("Path: %s" % path_on_disk)
 			path_in_storage = self._fileManager.path_in_storage(origin, path_on_disk)
 			path_on_disk = os.path.split(self._fileManager.path_on_disk(origin, path))[-1]
 		self._sliced_model_file = sliced_model_file
 		self._logger.debug("Path: %s" % path_on_disk)
 		self._logger.debug("Path filename: %s" % os.path.split(path_on_disk)[-1])
-		self._logger.debug("Printer state str: ", self._comm.getStateString())
+		self._logger.debug("Printer state str: %s", self._comm.getStateString())
 		
 		self._printAfterSelect = printAfterSelect
 		self._posAfterSelect = pos
@@ -172,14 +173,14 @@ class Sla_printer(Printer):
 		"""G0 Z{z_dist_mm:.1f} F600 I0
 		Finish copying jog method from octoprint.printer.standard.printer
 		"""
-		if isinstance(axes, basestring):
+		if isinstance(axes, str):
 			# legacy parameter format, there should be an amount as first anonymous positional arguments too
 			axis = axes
 
 			if not len(args) >= 1:
 				raise ValueError("amount not set")
 			amount = args[0]
-			if not isinstance(amount, (int, long, float)):
+			if not isinstance(amount, (int, float)):
 				raise ValueError(
 					"amount must be a valid number: {amount}".format(amount=amount)
 				)
@@ -211,7 +212,7 @@ class Sla_printer(Printer):
 		chitusystems resin printers only have one moveable Z axis. G28 Z0
 		"""
 		if not isinstance(axes, (list, tuple)):
-			if isinstance(axes, basestring):
+			if isinstance(axes, str):
 				axes = [axes]
 			else:
 				raise ValueError(
@@ -374,9 +375,9 @@ class Sla_printer(Printer):
 							tags=tags)
 							# ~ tags=tags | {"trigger:comm.start_print",}),
 						self._logger.info("selected file")
-						self._logger.info("current file pos: ", self._comm._currentFile.pos)
-					self._logger.info("current file pos: ", self._comm._currentFile.pos)
-					self._logger.info("is active: ", self._comm._active)
+						self._logger.info("current file pos: %s", self._comm._currentFile.pos)
+					self._logger.info("current file pos: %s", self._comm._currentFile.pos)
+					self._logger.info("is active: %s", self._comm._active)
 					self._logger.info("is starting: {} is printing: {}".format(self._comm.isStarting(), self._comm.isPrinting()))
 					
 					self._logger.info("starting print")
@@ -389,7 +390,7 @@ class Sla_printer(Printer):
 						on_sent=self._comm._changeState(self._comm.STATE_PRINTING),
 						tags=tags)
 						# ~ | {"trigger:comm.start_print",})
-					self._logger.info("start print, send M6030 <filename>", str(user))
+					self._logger.info("start print, send M6030 <filename>, user %s", user)
 										
 				# now make sure we actually do something, up until now we only filled up the queue
 				self._comm._continue_sending()
@@ -527,9 +528,11 @@ class Sla_printer(Printer):
 			if filepos == 0:
 				current_layer = 1
 			else:
-				current_layer = (
-					self._sliced_model_file.end_byte_offset_by_layer.index(filepos)+ 1
-				)
+				# The printer reports positions at or just past a layer's end offset (e.g. 162257
+				# for a layer ending at 162173), so an exact .index() lookup raised ValueError
+				# mid-print. Count the layer ends at or below the position instead.
+				ends = self._sliced_model_file.end_byte_offset_by_layer
+				current_layer = min(max(bisect.bisect_right(ends, filepos), 1), len(ends))
 		return current_layer
 
 	def split_path(self, path):
@@ -543,7 +546,7 @@ class Sla_printer(Printer):
 
 REGEX_XYZ0 = re.compile(r"(?P<axis>[XYZ])(?=[XYZ]|\s|$)")
 REGEX_XYZE0 = re.compile(r"(?P<axis>[XYZE])(?=[XYZE]|\s|$)")
-parse_m4000 = re.compile('B:(\d+)\/(\d+)')
+parse_m4000 = re.compile(r'B:(\d+)\/(\d+)')
 regex_sdPrintingByte = re.compile(r"(?P<current>[0-9]+)/(?P<total>[0-9]+)")
 """Regex matching SD printing status reports.
 

@@ -51,7 +51,6 @@ $(function() {
         }
         
         self.filesViewModel.enableAdditionalData = function (data) {
-			console.log("plugin Octoprint-Chituboard called")
             return data["gcodeAnalysis"] || data["analysis"] || (data["prints"] && data["prints"]["last"]);
         };
 
@@ -68,7 +67,6 @@ $(function() {
         };
         self.filesViewModel.getAdditionalData = function (data) {
             var output = "";
-            console.log("plugin Octoprint-Chituboard called getAdditionalData")
             if (data["gcodeAnalysis"]) {
 				if (data["gcodeAnalysis"]["dimensions"]) {
                     var dimensions = data["gcodeAnalysis"]["dimensions"];

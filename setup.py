@@ -14,7 +14,7 @@ plugin_package = "octoprint_chituboard"
 plugin_name = "Octoprint-Chituboard"
 
 # The plugin's version. Can be overwritten within OctoPrint's internal data via __plugin_version__ in the plugin module
-plugin_version = "0.1.4"
+plugin_version = "1.0.5a0"
 
 # The plugin's description. Can be overwritten within OctoPrint's internal data via __plugin_description__ in the plugin
 # module
@@ -33,7 +33,9 @@ plugin_url = "https://github.com/rudetrooper/Octoprint-Chituboard"
 plugin_license = "AGPLv3"
 
 # Any additional requirements besides OctoPrint should be listed here
-plugin_requires = ['pypng', 'typedstruct', 'numpy==1.21.4']
+plugin_requires = ['pypng', 'typedstruct',
+	# 1.21.4 stays the choice where it installs (ARMv6, OctoPi's Python 3.7); it has no Python 3.11+ build
+	'numpy==1.21.4; python_version < "3.11"', 'numpy>=1.21.4; python_version >= "3.11"']
 
 ### --------------------------------------------------------------------------------------------------------------------
 ### More advanced options that you usually shouldn't have to touch follow after this point
