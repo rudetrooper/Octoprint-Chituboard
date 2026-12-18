@@ -109,7 +109,12 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 		return []
 				# ~ dict(type="settings", template="chituboard_settings.jinja2", custom_bindings=False)]
 				# ~ dict(type="tab", name="Modelview", template="Modeleditor.jinja2" , custom_bindings=False)
-				
+
+	def is_template_autoescaped(self):
+		# The plugin's templates put no variables into HTML, so autoescaping changes nothing for
+		# them. Opting in silences OctoPrint's warning (1.11+); 1.13 enforces it for all plugins.
+		return True
+
 	##############################################
 	#			   js assets                     #
 	##############################################
