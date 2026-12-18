@@ -262,6 +262,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 			tempSensorBed = None,#1wire/ntc
 			helloCommand = "M4002",
 			terminalFilterAdded = False,  # the M4000 terminal filter was offered once
+			fixDelayedM4000Ok = True,  # chitu_serial: don't wait for the late end of M4000 replies
 			pauseCommand = "M25")
 			
 	def get_settings_version(self):
@@ -367,6 +368,13 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 		}
 	"""Regexes for parsing M4000 parameters. Due to inconsistencies between printers"""
 		
+	def get_serial_factory(self, comm_instance, port, baudrate, read_timeout, *args, **kwargs):
+		"""Serial port that doesn't wait ~14 s for the end of each M4000 reply (chitu_serial)."""
+		if not self._settings.get_boolean(["fixDelayedM4000Ok"]):
+			return None
+		from .chitu_serial import open_serial
+		return open_serial(port, baudrate, read_timeout)
+
 	def get_gcode_receive_modifier(self, comm_instance, line, *args, **kwargs):
 		line = self._rewrite_wait_to_busy(line)
 		line = self._rewrite_identifier(line)
@@ -626,6 +634,7 @@ def __plugin_load__():
 		"octoprint.printer.factory"			 : (__plugin_implementation__.get_sla_printer_factory,1),
 		# ~ "octoprint.comm.protocol.gcode.sending" : __plugin_implementation__.gcode_modifier.get_gcode_send_modifier,
 		"octoprint.comm.protocol.gcode.received": (__plugin_implementation__.get_gcode_receive_modifier,1),
+		"octoprint.comm.transport.serial.factory": __plugin_implementation__.get_serial_factory,
 		"octoprint.cli.commands": __plugin_implementation__.analysis_commands,
 		"octoprint.events.register_custom_events": __plugin_implementation__.register_custom_events
 		#"octoprint.comm.protocol.gcode.error": handle_error
