@@ -112,7 +112,7 @@ class Sla_printer(Printer):
 			file_format = get_file_format(resin_folder + path_on_disk)
 			sliced_model_file = file_format.read(Path(resin_folder + path_on_disk))
 			printTime = sliced_model_file.print_time_secs
-			self._logger.debug("print time: ", printTime)
+			self._logger.debug("print time: %s", printTime)
 			
 		else:
 			path_on_disk = self._fileManager.path_on_disk(origin, path)
@@ -126,7 +126,7 @@ class Sla_printer(Printer):
 				sliced_model_file = file_format.read_dict(Path(path_on_disk),fileData["analysis"])
 				self._logger.info("Metadata %s" % str(fileData))
 			except Exception as inst:
-				self._logger.debug("yaml load output failed, analysis type:", inst)
+				self._logger.debug("yaml load output failed, analysis type: %s", inst)
 				sliced_model_file = file_format.read(Path(path_on_disk))	
 			# ~ file_format = get_file_format(path_on_disk)
 			# generate sliced_model_file by retrieving file metadata
@@ -136,14 +136,14 @@ class Sla_printer(Printer):
 			# ~ sliced_model_file = file_format.read(Path(path_on_disk))
 			printTime = sliced_model_file.print_time_secs
 			# ~ self._sliced_model_file = sliced_model_file
-			self._logger.info("print time: ", printTime)
+			self._logger.info("print time: %s", printTime)
 			self._logger.info("Path: %s" % path_on_disk)
 			path_in_storage = self._fileManager.path_in_storage(origin, path_on_disk)
 			path_on_disk = os.path.split(self._fileManager.path_on_disk(origin, path))[-1]
 		self._sliced_model_file = sliced_model_file
 		self._logger.debug("Path: %s" % path_on_disk)
 		self._logger.debug("Path filename: %s" % os.path.split(path_on_disk)[-1])
-		self._logger.debug("Printer state str: ", self._comm.getStateString())
+		self._logger.debug("Printer state str: %s", self._comm.getStateString())
 		
 		self._printAfterSelect = printAfterSelect
 		self._posAfterSelect = pos
@@ -374,9 +374,9 @@ class Sla_printer(Printer):
 							tags=tags)
 							# ~ tags=tags | {"trigger:comm.start_print",}),
 						self._logger.info("selected file")
-						self._logger.info("current file pos: ", self._comm._currentFile.pos)
-					self._logger.info("current file pos: ", self._comm._currentFile.pos)
-					self._logger.info("is active: ", self._comm._active)
+						self._logger.info("current file pos: %s", self._comm._currentFile.pos)
+					self._logger.info("current file pos: %s", self._comm._currentFile.pos)
+					self._logger.info("is active: %s", self._comm._active)
 					self._logger.info("is starting: {} is printing: {}".format(self._comm.isStarting(), self._comm.isPrinting()))
 					
 					self._logger.info("starting print")
@@ -389,7 +389,7 @@ class Sla_printer(Printer):
 						on_sent=self._comm._changeState(self._comm.STATE_PRINTING),
 						tags=tags)
 						# ~ | {"trigger:comm.start_print",})
-					self._logger.info("start print, send M6030 <filename>", str(user))
+					self._logger.info("start print, send M6030 <filename>, user %s", user)
 										
 				# now make sure we actually do something, up until now we only filled up the queue
 				self._comm._continue_sending()

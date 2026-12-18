@@ -402,7 +402,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 				actual = matchB.group('actual')
 				target = matchB.group('target')
 			except Exception as inst:
-				self._logger.info("Error parsing M400 response ", type(inst), inst)
+				self._logger.info("Error parsing M400 response: %s %s", type(inst), inst)
 			else:
 				rewritten = line.replace(matchB.group(0), " T:0 /0 B:{} /{}\r\n".format(actual,target))
 		if matchD and self._printer.is_pausing():
@@ -411,7 +411,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 				total = int(matchD.group('total'))
 				paused = int(matchD.group("pause"))
 			except Exception as inst:
-				self._logger.info("Error parsing M400 response ", type(inst), inst)
+				self._logger.info("Error parsing M400 response: %s %s", type(inst), inst)
 			else:
 				if paused == 1 and current > 0:
 				# printer is now paused

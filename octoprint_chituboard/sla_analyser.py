@@ -109,7 +109,7 @@ class sla_AnalysisQueue(AbstractAnalysisQueue):
 				try:
 					analysis = yaml.safe_load(output)
 				except Exception as inst:
-					self._logger.debug("yaml load output failed, analysis type:", inst)
+					self._logger.debug("yaml load output failed, analysis type: %s", inst)
 					analysis["printing_area"] = {'minX': 5.0,'minY': 5.0, 'minZ': 5.0, 'maxX': 10.0, 'maxY': 10.0, 'maxZ': 10.0},
 					analysis["dimensions"] = {'width': 82.62, 'depth': 130.56, 'height': 12}
 					analysis["print_time_secs"] = 5500
@@ -118,7 +118,7 @@ class sla_AnalysisQueue(AbstractAnalysisQueue):
 				try:
 					analysis["total_time"] = analysis["print_time_secs"]
 				except Exception as inst:
-					self._logger.debug("yaml load output failed, analysis type:", inst)
+					self._logger.debug("yaml load output failed, analysis type: %s", inst)
 				
 				result["printingArea"] = analysis["printing_area"]
 				result["dimensions"] = analysis["dimensions"]
