@@ -2,6 +2,7 @@
 
 import os, sys, glob
 import re
+import bisect
 
 from octoprint.events import Events, eventManager
 from octoprint.filemanager import FileDestinations, NoSuchStorage, valid_file_type, full_extension_tree
@@ -527,9 +528,11 @@ class Sla_printer(Printer):
 			if filepos == 0:
 				current_layer = 1
 			else:
-				current_layer = (
-					self._sliced_model_file.end_byte_offset_by_layer.index(filepos)+ 1
-				)
+				# The printer reports positions at or just past a layer's end offset (e.g. 162257
+				# for a layer ending at 162173), so an exact .index() lookup raised ValueError
+				# mid-print. Count the layer ends at or below the position instead.
+				ends = self._sliced_model_file.end_byte_offset_by_layer
+				current_layer = min(max(bisect.bisect_right(ends, filepos), 1), len(ends))
 		return current_layer
 
 	def split_path(self, path):
