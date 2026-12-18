@@ -603,7 +603,7 @@ class Chituboard(   octoprint.plugin.SettingsPlugin,
 			"chituboard": {
 			"displayName": "Chituboard",
 			"displayVersion": self._plugin_version,
-			"type": "github_commit",
+			"type": "github_release",
 			"user": "rudetrooper",
 			"repo": "Octoprint-Chituboard",
 			"current": self._plugin_version,
